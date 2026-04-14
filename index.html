@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Workout Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0f1117;
+      --surface:  #1a1d27;
+      --surface2: #22253a;
+      --border:   #2a2d3d;
+      --accent:   #4f8ef7;
+      --green:    #3ecf8e;
+      --red:      #f87171;
+      --gold:     #f5c542;
+      --muted:    #6b7280;
+      --text:     #e5e7eb;
+      --subtext:  #9ca3af;
+      --radius:   12px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      min-height: 100vh;
+      padding-bottom: 60px;
+    }
+
+    /* ── Nav ── */
+    .top-bar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .logo { font-size: 1.1rem; font-weight: 700; padding: 16px 0; }
+    .logo span { color: var(--accent); }
+    .tabs { display: flex; gap: 4px; }
+    .tab {
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: .875rem;
+      font-weight: 500;
+      cursor: pointer;
+      color: var(--subtext);
+      background: none;
+      border: none;
+      transition: all .15s;
+    }
+    .tab:hover { color: var(--text); background: var(--surface2); }
+    .tab.active { color: var(--accent); background: var(--surface2); }
+
+    /* ── Layout ── */
+    .page { display: none; max-width: 800px; margin: 0 auto; padding: 24px 16px; }
+    .page.active { display: block; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    h2 { font-size: .8rem; font-weight: 600; color: var(--subtext); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 14px; }
+
+    /* ── Form ── */
+    .form-grid { display: grid; gap: 14px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 500px) { .form-row { grid-template-columns: 1fr; } }
+
+    label { display: block; font-size: .8rem; color: var(--subtext); margin-bottom: 4px; font-weight: 500; }
+
+    input, select, datalist {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      padding: 9px 12px;
+      font-size: .9rem;
+      outline: none;
+      transition: border-color .15s;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    input::placeholder { color: var(--muted); }
+
+    /* ── Sets builder ── */
+    .sets-header {
+      display: grid;
+      grid-template-columns: 36px 1fr 1fr 40px;
+      gap: 8px;
+      font-size: .75rem;
+      color: var(--subtext);
+      margin-bottom: 6px;
+      padding: 0 2px;
+    }
+    .set-row {
+      display: grid;
+      grid-template-columns: 36px 1fr 1fr 40px;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .set-num {
+      background: var(--surface2);
+      border-radius: 6px;
+      text-align: center;
+      padding: 9px 4px;
+      font-size: .8rem;
+      color: var(--subtext);
+    }
+    .btn-icon {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 8px;
+      font-size: .9rem;
+      transition: all .15s;
+    }
+    .btn-icon:hover { border-color: var(--red); color: var(--red); }
+
+    .unit-toggle {
+      display: flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      width: fit-content;
+    }
+    .unit-btn {
+      padding: 6px 14px;
+      font-size: .8rem;
+      cursor: pointer;
+      background: none;
+      border: none;
+      color: var(--subtext);
+      transition: all .15s;
+    }
+    .unit-btn.active { background: var(--accent); color: #fff; }
+
+    /* ── Buttons ── */
+    .btn {
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: .9rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: opacity .15s;
+    }
+    .btn:hover { opacity: .85; }
+    .btn-primary { background: var(--accent); color: #fff; width: 100%; margin-top: 4px; }
+    .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+    .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--subtext); font-size: .8rem; padding: 5px 12px; }
+    .btn-ghost:hover { border-color: var(--red); color: var(--red); }
+
+    /* ── PR Badge ── */
+    .pr-badge {
+      background: var(--gold);
+      color: #000;
+      font-size: .7rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-left: 6px;
+    }
+
+    /* ── History ── */
+    .workout-entry {
+      border-bottom: 1px solid var(--border);
+      padding: 14px 0;
+    }
+    .workout-entry:last-child { border-bottom: none; }
+    .workout-date { font-size: .8rem; color: var(--subtext); margin-bottom: 6px; }
+    .workout-exercise { font-weight: 600; font-size: .95rem; margin-bottom: 4px; display: flex; align-items: center; }
+    .sets-summary { font-size: .85rem; color: var(--subtext); }
+    .workout-notes { font-size: .8rem; color: var(--muted); margin-top: 4px; font-style: italic; }
+    .entry-actions { display: flex; justify-content: flex-end; margin-top: 8px; }
+
+    /* ── PR Table ── */
+    .pr-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    .pr-table th { text-align: left; font-size: .75rem; color: var(--subtext); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--border); text-transform: uppercase; letter-spacing: .05em; }
+    .pr-table td { padding: 10px 10px; border-bottom: 1px solid var(--border); }
+    .pr-table tr:last-child td { border-bottom: none; }
+    .pr-table tr:hover td { background: var(--surface2); }
+    .one-rm { color: var(--accent); font-weight: 600; }
+
+    /* ── Progress chart ── */
+    .chart-controls { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+    .chart-controls select { width: auto; }
+    .chart-wrap { position: relative; height: 280px; }
+
+    /* ── Stats row ── */
+    .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; text-align: center; }
+    .stat-value { font-size: 1.6rem; font-weight: 700; }
+    .stat-label { font-size: .75rem; color: var(--subtext); margin-top: 4px; }
+
+    .empty-state { color: var(--muted); font-size: .9rem; padding: 8px 0; }
+    .filter-row { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+    .filter-row select { width: auto; }
+  </style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div class="logo">💪 <span>Lift</span>Log</div>
+  <div class="tabs">
+    <button class="tab active" onclick="showPage('log')">Log</button>
+    <button class="tab" onclick="showPage('history')">History</button>
+    <button class="tab" onclick="showPage('prs')">PRs</button>
+    <button class="tab" onclick="showPage('progress')">Progress</button>
+  </div>
+</div>
+
+<!-- ── LOG PAGE ── -->
+<div class="page active" id="page-log">
+  <div class="card">
+    <h2>New Workout Entry</h2>
+    <div class="form-grid">
+
+      <div class="form-row">
+        <div>
+          <label>Date</label>
+          <input type="date" id="log-date" />
+        </div>
+        <div>
+          <label>Exercise</label>
+          <input type="text" id="log-exercise" list="exercise-list" placeholder="e.g. Bench Press" autocomplete="off" />
+          <datalist id="exercise-list"></datalist>
+        </div>
+      </div>
+
+      <div>
+        <label>Unit</label>
+        <div class="unit-toggle">
+          <button class="unit-btn active" id="btn-kg" onclick="setUnit('kg')">kg</button>
+          <button class="unit-btn" id="btn-lbs" onclick="setUnit('lbs')">lbs</button>
+        </div>
+      </div>
+
+      <div>
+        <label>Sets</label>
+        <div class="sets-header">
+          <span>Set</span><span>Reps</span><span>Weight</span><span></span>
+        </div>
+        <div id="sets-container"></div>
+        <button class="btn btn-secondary" style="width:auto;margin-top:4px" onclick="addSet()">+ Add Set</button>
+      </div>
+
+      <div>
+        <label>Notes <span style="color:var(--muted)">(optional)</span></label>
+        <input type="text" id="log-notes" placeholder="e.g. felt strong today" />
+      </div>
+
+      <button class="btn btn-primary" onclick="logWorkout()">Save Entry</button>
+    </div>
+  </div>
+
+  <div id="todays-log"></div>
+</div>
+
+<!-- ── HISTORY PAGE ── -->
+<div class="page" id="page-history">
+  <div class="filter-row">
+    <select id="history-filter-exercise" onchange="renderHistory()">
+      <option value="">All exercises</option>
+    </select>
+    <button class="btn btn-ghost" onclick="clearAllData()">Clear all data</button>
+  </div>
+  <div id="history-list"></div>
+</div>
+
+<!-- ── PRs PAGE ── -->
+<div class="page" id="page-prs">
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-value" id="stat-exercises">0</div>
+      <div class="stat-label">Exercises tracked</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="stat-sessions">0</div>
+      <div class="stat-label">Total sessions</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="stat-sets">0</div>
+      <div class="stat-label">Total sets logged</div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Personal Records</h2>
+    <div id="pr-table-wrap"></div>
+  </div>
+</div>
+
+<!-- ── PROGRESS PAGE ── -->
+<div class="page" id="page-progress">
+  <div class="card">
+    <h2>Progress Over Time</h2>
+    <div class="chart-controls">
+      <select id="progress-exercise" onchange="renderProgressChart()">
+        <option value="">Select exercise</option>
+      </select>
+      <select id="progress-metric" onchange="renderProgressChart()">
+        <option value="1rm">Estimated 1RM</option>
+        <option value="maxweight">Max weight</option>
+        <option value="volume">Total volume</option>
+      </select>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="progress-chart"></canvas>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── Constants ──────────────────────────────────────────────────────────────
+
+  const COMMON_EXERCISES = [
+    "Bench Press","Squat","Deadlift","Overhead Press","Barbell Row",
+    "Pull-ups","Chin-ups","Incline Bench Press","Romanian Deadlift",
+    "Leg Press","Dumbbell Curl","Tricep Dips","Lat Pulldown","Cable Row",
+    "Face Pull","Hip Thrust","Bulgarian Split Squat","Leg Curl","Leg Extension",
+    "Dumbbell Shoulder Press","Lateral Raise","Cable Fly","Chest Dip"
+  ];
+
+  // ── State ──────────────────────────────────────────────────────────────────
+
+  let unit = 'kg';
+  let setCount = 3;
+  let progressChart = null;
+
+  function getData() {
+    return JSON.parse(localStorage.getItem('liftlog') || '{"entries":[]}');
+  }
+  function saveData(data) {
+    localStorage.setItem('liftlog', JSON.stringify(data));
+  }
+
+  // ── 1RM (Epley formula) ───────────────────────────────────────────────────
+
+  function epley(weight, reps) {
+    if (reps === 1) return weight;
+    return weight * (1 + reps / 30);
+  }
+
+  // ── Init ───────────────────────────────────────────────────────────────────
+
+  function init() {
+    document.getElementById('log-date').value = today();
+    renderSetRows();
+    populateExerciseList();
+    renderTodaysLog();
+    renderHistory();
+    renderPRs();
+    renderProgressExerciseSelect();
+  }
+
+  function today() {
+    return new Date().toISOString().split('T')[0];
+  }
+
+  function populateExerciseList() {
+    const data = getData();
+    const used = [...new Set(data.entries.map(e => e.exercise))];
+    const all = [...new Set([...COMMON_EXERCISES, ...used])].sort();
+    document.getElementById('exercise-list').innerHTML = all.map(e => `<option value="${e}">`).join('');
+    ['history-filter-exercise', 'progress-exercise'].forEach(id => {
+      const el = document.getElementById(id);
+      const current = el.value;
+      const firstOption = el.options[0].outerHTML;
+      el.innerHTML = firstOption + all.map(e => `<option value="${e}" ${e===current?'selected':''}>${e}</option>`).join('');
+    });
+  }
+
+  // ── Unit toggle ───────────────────────────────────────────────────────────
+
+  function setUnit(u) {
+    unit = u;
+    ['kg','lbs'].forEach(x => document.getElementById(`btn-${x}`).classList.toggle('active', x === u));
+  }
+
+  // ── Sets builder ──────────────────────────────────────────────────────────
+
+  function renderSetRows() {
+    const c = document.getElementById('sets-container');
+    c.innerHTML = '';
+    for (let i = 1; i <= setCount; i++) {
+      c.innerHTML += `
+        <div class="set-row" id="set-row-${i}">
+          <div class="set-num">${i}</div>
+          <input type="number" id="reps-${i}" placeholder="Reps" min="1" step="1" />
+          <input type="number" id="weight-${i}" placeholder="Weight" min="0" step=".5" />
+          <button class="btn-icon" onclick="removeSet(${i})">✕</button>
+        </div>`;
+    }
+  }
+
+  function addSet() {
+    setCount++;
+    const c = document.getElementById('sets-container');
+    c.innerHTML += `
+      <div class="set-row" id="set-row-${setCount}">
+        <div class="set-num">${setCount}</div>
+        <input type="number" id="reps-${setCount}" placeholder="Reps" min="1" step="1" />
+        <input type="number" id="weight-${setCount}" placeholder="Weight" min="0" step=".5" />
+        <button class="btn-icon" onclick="removeSet(${setCount})">✕</button>
+      </div>`;
+  }
+
+  function removeSet(i) {
+    const row = document.getElementById(`set-row-${i}`);
+    if (row) row.remove();
+  }
+
+  function collectSets() {
+    const sets = [];
+    for (let i = 1; i <= setCount; i++) {
+      const repsEl = document.getElementById(`reps-${i}`);
+      const weightEl = document.getElementById(`weight-${i}`);
+      if (!repsEl) continue;
+      const reps = parseInt(repsEl.value);
+      const weight = parseFloat(weightEl.value);
+      if (!isNaN(reps) && reps > 0 && !isNaN(weight) && weight >= 0) {
+        sets.push({ reps, weight, unit });
+      }
+    }
+    return sets;
+  }
+
+  // ── Log workout ───────────────────────────────────────────────────────────
+
+  function logWorkout() {
+    const date = document.getElementById('log-date').value;
+    const exercise = document.getElementById('log-exercise').value.trim();
+    const notes = document.getElementById('log-notes').value.trim();
+    const sets = collectSets();
+
+    if (!date) { alert('Select a date.'); return; }
+    if (!exercise) { alert('Enter an exercise.'); return; }
+    if (sets.length === 0) { alert('Add at least one complete set (reps + weight).'); return; }
+
+    const data = getData();
+    const prInfo = checkPR(exercise, sets, data.entries);
+
+    data.entries.push({ id: Date.now(), date, exercise, sets, notes, newPRs: prInfo });
+    saveData(data);
+
+    if (prInfo.length > 0) {
+      alert(`🏆 New PR${prInfo.length > 1 ? 's' : ''}! ${prInfo.map(p => `${p.reps} rep${p.reps>1?'s':''} @ ${p.weight}${unit}`).join(', ')}`);
+    }
+
+    // Reset form
+    document.getElementById('log-exercise').value = '';
+    document.getElementById('log-notes').value = '';
+    setCount = 3;
+    renderSetRows();
+    document.getElementById('log-date').value = today();
+
+    populateExerciseList();
+    renderTodaysLog();
+    renderHistory();
+    renderPRs();
+    renderProgressExerciseSelect();
+  }
+
+  // ── PR detection ──────────────────────────────────────────────────────────
+
+  function checkPR(exercise, newSets, allEntries) {
+    const prev = allEntries.filter(e => e.exercise === exercise);
+    const bestByReps = {};
+    prev.forEach(entry => {
+      entry.sets.forEach(s => {
+        if (!bestByReps[s.reps] || s.weight > bestByReps[s.reps]) {
+          bestByReps[s.reps] = s.weight;
+        }
+      });
+    });
+
+    const newPRs = [];
+    newSets.forEach(s => {
+      if (!(s.reps in bestByReps) || s.weight > bestByReps[s.reps]) {
+        newPRs.push({ reps: s.reps, weight: s.weight });
+      }
+    });
+    return newPRs;
+  }
+
+  // ── Today's log ───────────────────────────────────────────────────────────
+
+  function renderTodaysLog() {
+    const data = getData();
+    const t = today();
+    const todays = data.entries.filter(e => e.date === t);
+    const el = document.getElementById('todays-log');
+    if (todays.length === 0) { el.innerHTML = ''; return; }
+
+    el.innerHTML = `<div class="card"><h2>Today</h2>` +
+      todays.map(e => entryHTML(e)).join('') + '</div>';
+  }
+
+  // ── History ───────────────────────────────────────────────────────────────
+
+  function renderHistory() {
+    const data = getData();
+    const filterEx = document.getElementById('history-filter-exercise').value;
+    let entries = [...data.entries].reverse();
+    if (filterEx) entries = entries.filter(e => e.exercise === filterEx);
+
+    const el = document.getElementById('history-list');
+    if (entries.length === 0) {
+      el.innerHTML = `<div class="card"><span class="empty-state">No entries yet.</span></div>`;
+      return;
+    }
+
+    // Group by date
+    const byDate = {};
+    entries.forEach(e => {
+      if (!byDate[e.date]) byDate[e.date] = [];
+      byDate[e.date].push(e);
+    });
+
+    el.innerHTML = Object.entries(byDate).map(([date, exs]) => `
+      <div class="card">
+        <h2>${formatDate(date)}</h2>
+        ${exs.map(e => entryHTML(e)).join('')}
+      </div>
+    `).join('');
+  }
+
+  function entryHTML(e) {
+    const setsSummary = e.sets.map(s => `${s.weight}${s.unit}×${s.reps}`).join(' · ');
+    const hasPR = e.newPRs && e.newPRs.length > 0;
+    return `
+      <div class="workout-entry">
+        <div class="workout-exercise">
+          ${e.exercise}
+          ${hasPR ? '<span class="pr-badge">🏆 PR</span>' : ''}
+        </div>
+        <div class="sets-summary">${setsSummary}</div>
+        ${e.notes ? `<div class="workout-notes">${e.notes}</div>` : ''}
+        <div class="entry-actions">
+          <button class="btn btn-ghost" onclick="deleteEntry(${e.id})">Delete</button>
+        </div>
+      </div>`;
+  }
+
+  function deleteEntry(id) {
+    if (!confirm('Delete this entry?')) return;
+    const data = getData();
+    data.entries = data.entries.filter(e => e.id !== id);
+    saveData(data);
+    renderTodaysLog();
+    renderHistory();
+    renderPRs();
+    renderProgressChart();
+    populateExerciseList();
+  }
+
+  // ── PRs ───────────────────────────────────────────────────────────────────
+
+  function renderPRs() {
+    const data = getData();
+    const entries = data.entries;
+
+    // Stats
+    const totalSets = entries.reduce((sum, e) => sum + e.sets.length, 0);
+    const exercises = [...new Set(entries.map(e => e.exercise))];
+    document.getElementById('stat-exercises').textContent = exercises.length;
+    document.getElementById('stat-sessions').textContent = entries.length;
+    document.getElementById('stat-sets').textContent = totalSets;
+
+    const el = document.getElementById('pr-table-wrap');
+    if (entries.length === 0) {
+      el.innerHTML = '<span class="empty-state">Log some workouts to see your PRs.</span>';
+      return;
+    }
+
+    // Build PR map: exercise → best per rep count
+    const prMap = {};
+    entries.forEach(e => {
+      if (!prMap[e.exercise]) prMap[e.exercise] = {};
+      e.sets.forEach(s => {
+        const key = `${s.reps}`;
+        if (!prMap[e.exercise][key] || s.weight > prMap[e.exercise][key].weight) {
+          prMap[e.exercise][key] = { weight: s.weight, unit: s.unit, reps: s.reps };
+        }
+      });
+    });
+
+    // Best 1RM per exercise
+    const rows = Object.entries(prMap).map(([ex, byReps]) => {
+      const best1rm = Math.max(...Object.values(byReps).map(s => epley(s.weight, s.reps)));
+      const heaviest = Object.values(byReps).reduce((a, b) => a.weight > b.weight ? a : b);
+      return { ex, best1rm, heaviest };
+    }).sort((a, b) => a.ex.localeCompare(b.ex));
+
+    el.innerHTML = `
+      <table class="pr-table">
+        <thead>
+          <tr>
+            <th>Exercise</th>
+            <th>Best set</th>
+            <th>Est. 1RM</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map(r => `
+            <tr>
+              <td>${r.ex}</td>
+              <td>${r.heaviest.weight}${r.heaviest.unit} × ${r.heaviest.reps}</td>
+              <td class="one-rm">${r.best1rm.toFixed(1)} ${r.heaviest.unit}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>`;
+  }
+
+  // ── Progress chart ────────────────────────────────────────────────────────
+
+  function renderProgressExerciseSelect() {
+    populateExerciseList();
+  }
+
+  function renderProgressChart() {
+    const exercise = document.getElementById('progress-exercise').value;
+    const metric = document.getElementById('progress-metric').value;
+    const canvas = document.getElementById('progress-chart');
+
+    if (progressChart) { progressChart.destroy(); progressChart = null; }
+
+    if (!exercise) return;
+
+    const data = getData();
+    const entries = data.entries
+      .filter(e => e.exercise === exercise)
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    if (entries.length === 0) return;
+
+    const labels = entries.map(e => formatDate(e.date));
+    let values;
+
+    if (metric === '1rm') {
+      values = entries.map(e => Math.max(...e.sets.map(s => epley(s.weight, s.reps))));
+    } else if (metric === 'maxweight') {
+      values = entries.map(e => Math.max(...e.sets.map(s => s.weight)));
+    } else {
+      values = entries.map(e => e.sets.reduce((sum, s) => sum + s.weight * s.reps, 0));
+    }
+
+    const metricLabels = { '1rm': 'Est. 1RM', maxweight: 'Max Weight', volume: 'Total Volume' };
+
+    progressChart = new Chart(canvas, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [{
+          label: metricLabels[metric],
+          data: values,
+          borderColor: '#4f8ef7',
+          backgroundColor: 'rgba(79,142,247,0.08)',
+          pointBackgroundColor: '#4f8ef7',
+          pointRadius: 5,
+          tension: 0.3,
+          fill: true,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: '#9ca3af' } } },
+        scales: {
+          x: { ticks: { color: '#6b7280' }, grid: { color: '#2a2d3d' } },
+          y: { ticks: { color: '#6b7280' }, grid: { color: '#2a2d3d' } }
+        }
+      }
+    });
+  }
+
+  // ── Utils ─────────────────────────────────────────────────────────────────
+
+  function formatDate(d) {
+    return new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  }
+
+  function showPage(id) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById(`page-${id}`).classList.add('active');
+    document.querySelector(`.tab[onclick="showPage('${id}')"]`).classList.add('active');
+    if (id === 'progress') renderProgressChart();
+  }
+
+  function clearAllData() {
+    if (!confirm('Delete all workout data? This cannot be undone.')) return;
+    localStorage.removeItem('liftlog');
+    setCount = 3;
+    renderSetRows();
+    init();
+  }
+
+  // ── Boot ──────────────────────────────────────────────────────────────────
+
+  init();
+</script>
+</body>
+</html>
