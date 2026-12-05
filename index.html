@@ -369,8 +369,9 @@
     renderProgressExerciseSelect();
   }
 
-  function today() {
-    return new Date().toISOString().split('T')[0];
+  function today() {  // the local date: toISOString() is UTC, a day off in the evening or after midnight
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 
   function populateExerciseList() {
