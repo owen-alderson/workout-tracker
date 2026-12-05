@@ -661,12 +661,13 @@
     const labels = entries.map(e => formatDate(e.date));
     let values;
 
+    const inUnit = w => unit === 'lbs' ? w / KG_PER_LB : w;  // plotted in the selected unit
     if (metric === '1rm') {
-      values = entries.map(e => Math.max(...e.sets.map(s => epley(s.weight, s.reps))));
+      values = entries.map(e => inUnit(Math.max(...e.sets.map(s => epley(kg(s), s.reps)))));
     } else if (metric === 'maxweight') {
-      values = entries.map(e => Math.max(...e.sets.map(s => s.weight)));
+      values = entries.map(e => inUnit(Math.max(...e.sets.map(kg))));
     } else {
-      values = entries.map(e => e.sets.reduce((sum, s) => sum + s.weight * s.reps, 0));
+      values = entries.map(e => inUnit(e.sets.reduce((sum, s) => sum + kg(s) * s.reps, 0)));
     }
 
     const metricLabels = { '1rm': 'Est. 1RM', maxweight: 'Max Weight', volume: 'Total Volume' };
@@ -676,7 +677,7 @@
       data: {
         labels,
         datasets: [{
-          label: metricLabels[metric],
+          label: `${metricLabels[metric]} (${unit})`,
           data: values,
           borderColor: '#4f8ef7',
           backgroundColor: 'rgba(79,142,247,0.08)',
