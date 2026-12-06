@@ -352,6 +352,12 @@
 
   // ── 1RM (Epley formula) ───────────────────────────────────────────────────
 
+  // Each set keeps the unit it was logged in, so compare sets in kg.
+  const KG_PER_LB = 0.45359237;
+  function kg(set) {
+    return set.unit === 'lbs' ? set.weight * KG_PER_LB : set.weight;
+  }
+
   function epley(weight, reps) {
     if (reps === 1) return weight;
     return weight * (1 + reps / 30);
@@ -490,15 +496,15 @@
     const bestByReps = {};
     prev.forEach(entry => {
       entry.sets.forEach(s => {
-        if (!bestByReps[s.reps] || s.weight > bestByReps[s.reps]) {
-          bestByReps[s.reps] = s.weight;
+        if (!bestByReps[s.reps] || kg(s) > bestByReps[s.reps]) {
+          bestByReps[s.reps] = kg(s);
         }
       });
     });
 
     const newPRs = [];
     newSets.forEach(s => {
-      if (!(s.reps in bestByReps) || s.weight > bestByReps[s.reps]) {
+      if (!(s.reps in bestByReps) || kg(s) > bestByReps[s.reps]) {
         newPRs.push({ reps: s.reps, weight: s.weight });
       }
     });
@@ -601,7 +607,7 @@
       if (!prMap[e.exercise]) prMap[e.exercise] = {};
       e.sets.forEach(s => {
         const key = `${s.reps}`;
-        if (!prMap[e.exercise][key] || s.weight > prMap[e.exercise][key].weight) {
+        if (!prMap[e.exercise][key] || kg(s) > kg(prMap[e.exercise][key])) {
           prMap[e.exercise][key] = { weight: s.weight, unit: s.unit, reps: s.reps };
         }
       });
@@ -609,9 +615,10 @@
 
     // Best 1RM per exercise
     const rows = Object.entries(prMap).map(([ex, byReps]) => {
-      const best1rm = Math.max(...Object.values(byReps).map(s => epley(s.weight, s.reps)));
-      const heaviest = Object.values(byReps).reduce((a, b) => a.weight > b.weight ? a : b);
-      return { ex, best1rm, heaviest };
+      const sets = Object.values(byReps);
+      const strongest = sets.reduce((a, b) => epley(kg(a), a.reps) >= epley(kg(b), b.reps) ? a : b);
+      const heaviest = sets.reduce((a, b) => kg(a) > kg(b) ? a : b);
+      return { ex, best1rm: epley(strongest.weight, strongest.reps), best1rmUnit: strongest.unit, heaviest };
     }).sort((a, b) => a.ex.localeCompare(b.ex));
 
     el.innerHTML = `
@@ -628,7 +635,7 @@
             <tr>
               <td>${esc(r.ex)}</td>
               <td>${r.heaviest.weight}${r.heaviest.unit} × ${r.heaviest.reps}</td>
-              <td class="one-rm">${r.best1rm.toFixed(1)} ${r.heaviest.unit}</td>
+              <td class="one-rm">${r.best1rm.toFixed(1)} ${r.best1rmUnit}</td>
             </tr>
           `).join('')}
         </tbody>
@@ -660,12 +667,13 @@
     const labels = entries.map(e => formatDate(e.date));
     let values;
 
+    const inUnit = w => unit === 'lbs' ? w / KG_PER_LB : w;  // plotted in the selected unit
     if (metric === '1rm') {
-      values = entries.map(e => Math.max(...e.sets.map(s => epley(s.weight, s.reps))));
+      values = entries.map(e => inUnit(Math.max(...e.sets.map(s => epley(kg(s), s.reps)))));
     } else if (metric === 'maxweight') {
-      values = entries.map(e => Math.max(...e.sets.map(s => s.weight)));
+      values = entries.map(e => inUnit(Math.max(...e.sets.map(kg))));
     } else {
-      values = entries.map(e => e.sets.reduce((sum, s) => sum + s.weight * s.reps, 0));
+      values = entries.map(e => inUnit(e.sets.reduce((sum, s) => sum + kg(s) * s.reps, 0)));
     }
 
     const metricLabels = { '1rm': 'Est. 1RM', maxweight: 'Max Weight', volume: 'Total Volume' };
@@ -675,7 +683,7 @@
       data: {
         labels,
         datasets: [{
-          label: metricLabels[metric],
+          label: `${metricLabels[metric]} (${unit})`,
           data: values,
           borderColor: '#4f8ef7',
           backgroundColor: 'rgba(79,142,247,0.08)',
