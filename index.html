@@ -369,20 +369,26 @@
     renderProgressExerciseSelect();
   }
 
-  function today() {
-    return new Date().toISOString().split('T')[0];
+  function today() {  // the local date: toISOString() is UTC, a day off in the evening or after midnight
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  // Exercise names and notes are typed by the user; escape them before they go into HTML.
+  function esc(text) {
+    return String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   }
 
   function populateExerciseList() {
     const data = getData();
     const used = [...new Set(data.entries.map(e => e.exercise))];
     const all = [...new Set([...COMMON_EXERCISES, ...used])].sort();
-    document.getElementById('exercise-list').innerHTML = all.map(e => `<option value="${e}">`).join('');
+    document.getElementById('exercise-list').innerHTML = all.map(e => `<option value="${esc(e)}">`).join('');
     ['history-filter-exercise', 'progress-exercise'].forEach(id => {
       const el = document.getElementById(id);
       const current = el.value;
       const firstOption = el.options[0].outerHTML;
-      el.innerHTML = firstOption + all.map(e => `<option value="${e}" ${e===current?'selected':''}>${e}</option>`).join('');
+      el.innerHTML = firstOption + all.map(e => `<option value="${esc(e)}" ${e===current?'selected':''}>${esc(e)}</option>`).join('');
     });
   }
 
@@ -547,11 +553,11 @@
     return `
       <div class="workout-entry">
         <div class="workout-exercise">
-          ${e.exercise}
+          ${esc(e.exercise)}
           ${hasPR ? '<span class="pr-badge">🏆 PR</span>' : ''}
         </div>
         <div class="sets-summary">${setsSummary}</div>
-        ${e.notes ? `<div class="workout-notes">${e.notes}</div>` : ''}
+        ${e.notes ? `<div class="workout-notes">${esc(e.notes)}</div>` : ''}
         <div class="entry-actions">
           <button class="btn btn-ghost" onclick="deleteEntry(${e.id})">Delete</button>
         </div>
@@ -620,7 +626,7 @@
         <tbody>
           ${rows.map(r => `
             <tr>
-              <td>${r.ex}</td>
+              <td>${esc(r.ex)}</td>
               <td>${r.heaviest.weight}${r.heaviest.unit} × ${r.heaviest.reps}</td>
               <td class="one-rm">${r.best1rm.toFixed(1)} ${r.heaviest.unit}</td>
             </tr>
